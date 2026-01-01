@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canlı Deprem Takip</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; padding: 20px; }
+        h1 { text-align: center; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #ff4d4d; color: white; }
+        tr:hover { background-color: #f1f1f1; }
+        .high-magnitude { color: red; font-weight: bold; }
+        .status-box { text-align: center; margin-bottom: 20px; font-size: 0.9em; color: #666; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Canlı Deprem Made By egeiwz</h1>
+    <div class="status-box">Veriler 30 saniyede bir güncellenir. <br> <button onclick="requestNotificationPermission()">Bildirimleri Aç</button></div>
+    
+    <table id="depremTablosu">
+        <thead>
+            <tr>
+                <th>Tarih & Saat</th>
+                <th>Yer</th>
+                <th>Büyüklük</th>
+                <th>Derinlik</th>
+            </tr>
+        </thead>
+        <tbody>
+            </tbody>
+    </table>
+</div>
+
+<script>
+    let lastEarthquakeId = null; // Son gelen depremin ID'sini tutacağız
+
+    // Bildirim İzni İsteme
+    function requestNotificationPermission() {
+        if ("Notification" in window) {
+            Notification.requestPermission().then(permission => {
+                if (permission === "granted") {
+                    alert("Bildirimler aktif edildi!");
+                }
+            });
+        }
+    }
+
+    // Tarayıcı Bildirimi Gönderme
+    function sendNotification(yer, buyukluk) {
+        if (Notification.permission === "granted") {
+            new Notification("YENİ DEPREM ALARMI!", {
+                body: `${yer} bölgesinde ${buyukluk} büyüklüğünde deprem oldu.`,
+                icon: "https://cdn-icons-png.flaticon.com/512/1684/1684426.png" // Örnek ikon
+            });
+            
+            // Sesli uyarı (Opsiyonel)
+            let audio = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+            audio.play();
+        }
+    }
+
+    async function verileriGetir() {
+        try {
+            const response = await fetch('/api/depremler');
+            const data = await response.json();
+            const tbody = document.querySelector("#depremTablosu tbody");
+            
+            // Tabloyu temizlemeden önce ilk satırı kontrol için saklayalım
+            const currentFirstId = data.length > 0 ? data[0].date : null; // ID yerine tarih kullanıyoruz
+
+            tbody.innerHTML = ""; // Tabloyu temizle
+
+            data.forEach((deprem, index) => {
+                const row = document.createElement("tr");
+                
+                // Büyüklük 4'ten büyükse kırmızı yap
+                const magnitudeClass = deprem.mag >= 4.0 ? 'high-magnitude' : '';
+
+                row.innerHTML = `
+                    <td>${deprem.date}</td>
+                    <td>${deprem.title}</td>
+                    <td class="${magnitudeClass}">${deprem.mag}</td>
+                    <td>${deprem.depth} km</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // YENİ DEPREM KONTROLÜ
+            // Eğer sayfa ilk kez açılmıyorsa (lastEarthquakeId null değilse) ve yeni veri geldiyse
+            if (lastEarthquakeId !== null && lastEarthquakeId !== currentFirstId) {
+                // En son deprem bizim bildiğimizden farklı, demek ki yeni deprem oldu!
+                sendNotification(data[0].title, data[0].mag);
+            }
+
+            // Son deprem bilgisini güncelle
+            if (data.length > 0) {
+                lastEarthquakeId = data[0].date;
+            }
+
+        } catch (error) {
+            console.error("Veri çekme hatası:", error);
+        }
+    }
+
+    // Sayfa açılınca veriyi çek
+    verileriGetir();
+
+    // Her 30 saniyede bir veriyi güncelle
+    setInterval(verileriGetir, 30000);
+
+</script>
+
+</body>
+</html>
